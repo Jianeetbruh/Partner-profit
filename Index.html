@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Partner Profit & Loss Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --red: #ef4444;
+      --accent: #3b82f6;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .container { width: 100%; max-width: 540px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .badge {
+      font-size: 0.75rem;
+      background: #1e3a8a;
+      color: #93c5fd;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+    .card-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }
+    .card-value { font-size: 1.15rem; font-weight: 700; word-break: break-word; }
+    .income-text { color: var(--green); }
+    .loss-text { color: var(--red); }
+    .form-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .row { display: flex; gap: 10px; margin-bottom: 10px; }
+    input, select, button {
+      width: 100%;
+      padding: 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .btn-submit {
+      background: var(--accent);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .btn-submit:active { opacity: 0.85; }
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .entry {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .entry-info { flex: 1; }
+    .entry-title { font-weight: 600; font-size: 0.95rem; }
+    .entry-meta { font-size: 0.75rem; color: var(--muted); margin-top: 3px; }
+    .entry-right { display: flex; align-items: center; gap: 10px; }
+    .entry-amount { font-weight: 700; font-size: 1rem; }
+    .actions button {
+      width: auto;
+      padding: 5px 8px;
+      font-size: 0.75rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .actions button.del { color: var(--red); border-color: rgba(239,68,68,0.3); }
+    .empty { text-align: center; color: var(--muted); padding: 30px 0; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Partner Ledger</h1>
+      <span class="badge" id="syncStatus">Connecting...</span>
+    </header>
+
+    <!-- Totals -->
+    <div class="summary">
+      <div class="card">
+        <div class="card-label">Total Income</div>
+        <div class="card-value income-text" id="totalIncome">₹0</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total Loss</div>
+        <div class="card-value loss-text" id="totalLoss">₹0</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Net Balance</div>
+        <div class="card-value" id="netBalance">₹0</div>
+      </div>
+    </div>
+
+    <!-- Add / Edit Form -->
+    <div class="form-box">
+      <input type="hidden" id="editId" />
+      <div class="row">
+        <select id="partnerName">
+          <option value="Partner 1">Partner 1</option>
+          <option value="Partner 2">Partner 2</option>
+        </select>
+        <select id="entryType">
+          <option value="income">+ Income / Profit</option>
+          <option value="loss">- Expense / Loss</option>
+        </select>
+      </div>
+      <div class="row">
+        <input type="text" id="description" placeholder="Reason (e.g. Client Website, Domain)" />
+      </div>
+      <div class="row">
+        <input type="number" id="amount" placeholder="Amount (₹)" min="0" step="any" />
+      </div>
+      <button class="btn-submit" id="submitBtn" onclick="saveEntry()">Add Entry</button>
+    </div>
+
+    <!-- Transaction History -->
+    <div class="list-header">
+      <span>Recent Transactions</span>
+      <span id="entryCount">0 entries</span>
+    </div>
+    <div id="entriesList"><div class="empty">Loading entries...</div></div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, remove, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      databaseURL: "https://partner-project-ledger-default-rtdb.asia-southeast1.firebasedatabase.app/"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const ledgerRef = ref(db, "ledger_entries");
+
+    let allEntries = {};
+
+    // Listen for live updates from either partner
+    onValue(ledgerRef, (snapshot) => {
+      document.getElementById("syncStatus").textContent = "● Live Sync";
+      allEntries = snapshot.val() || {};
+      renderLedger();
+    }, (error) => {
+      document.getElementById("syncStatus").textContent = "Offline / Check URL";
+      console.error(error);
+    });
+
+    window.saveEntry = function () {
+      const editId = document.getElementById("editId").value;
+      const partner = document.getElementById("partnerName").value;
+      const type = document.getElementById("entryType").value;
+      const desc = document.getElementById("description").value.trim();
+      const amount = parseFloat(document.getElementById("amount").value);
+
+      if (!desc || isNaN(amount) || amount <= 0) {
+        alert("Please enter a valid reason and amount.");
+        return;
+      }
+
+      const payload = {
+        partner,
+        type,
+        desc,
+        amount,
+        updatedAt: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+      };
+
+      if (editId) {
+        update(ref(db, `ledger_entries/${editId}`), payload);
+        document.getElementById("editId").value = "";
+        document.getElementById("submitBtn").textContent = "Add Entry";
+      } else {
+        payload.timestamp = Date.now();
+        push(ledgerRef, payload);
+      }
+
+      document.getElementById("description").value = "";
+      document.getElementById("amount").value = "";
+    };
+
+    window.editEntry = function (id) {
+      const item = allEntries[id];
+      if (!item) return;
+      document.getElementById("editId").value = id;
+      document.getElementById("partnerName").value = item.partner;
+      document.getElementById("entryType").value = item.type;
+      document.getElementById("description").value = item.desc;
+      document.getElementById("amount").value = item.amount;
+      document.getElementById("submitBtn").textContent = "Update Entry";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.deleteEntry = function (id) {
+      if (confirm("Delete this entry for both partners?")) {
+        remove(ref(db, `ledger_entries/${id}`));
+      }
+    };
+
+    function renderLedger() {
+      const listEl = document.getElementById("entriesList");
+      const keys = Object.keys(allEntries).reverse();
+      document.getElementById("entryCount").textContent = `${keys.length} entries`;
+
+      let income = 0;
+      let loss = 0;
+
+      if (keys.length === 0) {
+        listEl.innerHTML = `<div class="empty">No entries yet. Add your first income or expense above.</div>`;
+      } else {
+        listEl.innerHTML = keys.map((id) => {
+          const item = allEntries[id];
+          const amt = Number(item.amount) || 0;
+          if (item.type === "income") income += amt;
+          else loss += amt;
+
+          const isIncome = item.type === "income";
+          return `
+            <div class="entry">
+              <div class="entry-info">
+                <div class="entry-title">${escapeHtml(item.desc)}</div>
+                <div class="entry-meta">By ${escapeHtml(item.partner)} • ${escapeHtml(item.updatedAt || "")}</div>
+              </div>
+              <div class="entry-right">
+                <div class="entry-amount ${isIncome ? "income-text" : "loss-text"}">
+                  ${isIncome ? "+" : "-"}₹${amt.toLocaleString("en-IN")}
+                </div>
+                <div class="actions">
+                  <button onclick="editEntry('${id}')">Edit</button>
+                  <button class="del" onclick="deleteEntry('${id}')">✕</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const net = income - loss;
+      document.getElementById("totalIncome").textContent = `₹${income.toLocaleString("en-IN")}`;
+      document.getElementById("totalLoss").textContent = `₹${loss.toLocaleString("en-IN")}`;
+      const netEl = document.getElementById("netBalance");
+      netEl.textContent = `${net < 0 ? "-" : ""}₹${Math.abs(net).toLocaleString("en-IN")}`;
+      netEl.className = `card-value ${net >= 0 ? "income-text" : "loss-text"}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
